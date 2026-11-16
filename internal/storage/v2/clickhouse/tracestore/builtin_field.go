@@ -132,12 +132,6 @@ func lookupBuiltinField(ref expression.FieldRef) (builtinFieldColumn, error) {
 	return mapping, nil
 }
 
-// hasOneValuePerSpan reports whether the field belongs to the span, the resource or the
-// scope, and not to an event or a link, which a span has any number of.
-func (c builtinFieldColumn) hasOneValuePerSpan() bool {
-	return AttributeGroup{Level: c.level}.arrayColumn() == ""
-}
-
 // valueConditionSQL returns the condition that one value of the field is present and passes
 // comparisonSQL, the SQL that follows the column, such as " = ?".
 func (c builtinFieldColumn) valueConditionSQL(comparisonSQL string) string {
@@ -147,7 +141,8 @@ func (c builtinFieldColumn) valueConditionSQL(comparisonSQL string) string {
 	return c.column + comparisonSQL
 }
 
-// presenceSQL returns the condition that the span has a value of the field.
+// presenceSQL returns the condition that the span, or the quantified event or link inside
+// a some operator, has a value of the field.
 func (c builtinFieldColumn) presenceSQL(q *sqlBuilder) string {
 	if c.emptyMeansAbsent {
 		return q.levelConditionSQL(c.level, c.column+" != ''")
@@ -164,7 +159,7 @@ func (c builtinFieldColumn) placeholderSQL() string {
 
 func (c builtinFieldColumn) appendCondition(q *sqlBuilder, indent int, comparisonSQL string) {
 	valueSQL := c.valueConditionSQL(comparisonSQL)
-	if c.emptyMeansAbsent && c.hasOneValuePerSpan() {
+	if c.emptyMeansAbsent && q.arrayColumnToSearch(c.level) == "" {
 		valueSQL = "(" + valueSQL + ")"
 	}
 	q.appendNewlineAndIndent(indent)
@@ -176,7 +171,7 @@ func (c builtinFieldColumn) appendCondition(q *sqlBuilder, indent int, compariso
 // which is the comparison of the operator that is negated.
 func (c builtinFieldColumn) appendNegatedCondition(q *sqlBuilder, indent int, comparisonSQL string) {
 	q.appendNewlineAndIndent(indent)
-	if !c.hasOneValuePerSpan() {
+	if q.arrayColumnToSearch(c.level) != "" {
 		q.WriteString("(" + c.presenceSQL(q) + " AND NOT " + q.levelConditionSQL(c.level, c.valueConditionSQL(comparisonSQL)) + ")")
 		return
 	}
