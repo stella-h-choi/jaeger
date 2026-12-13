@@ -36,4 +36,17 @@ func TestDefaultQueryOptions(t *testing.T) {
 func TestOTLPProxyConfigValidate(t *testing.T) {
 	require.NoError(t, (&OTLPProxyConfig{Target: DefaultOTLPProxyTarget}).Validate())
 	require.EqualError(t, (&OTLPProxyConfig{Target: ""}).Validate(), "otlp_proxy.target is required")
+
+	for _, target := range []string{"http://127.0.0.1:4318", "https://collector.example.com"} {
+		require.NoError(t, (&OTLPProxyConfig{Target: target}).Validate(), "absolute URL %q must be accepted", target)
+	}
+	const want = "otlp_proxy.target must be an absolute URL including scheme and host, e.g. http://127.0.0.1:4318"
+	for _, target := range []string{
+		"127.0.0.1:4318", // no scheme
+		"localhost",      // no scheme or host
+		"http://",        // no host
+		"/v1/traces",     // path only
+	} {
+		require.EqualError(t, (&OTLPProxyConfig{Target: target}).Validate(), want, "invalid target %q must be rejected", target)
+	}
 }

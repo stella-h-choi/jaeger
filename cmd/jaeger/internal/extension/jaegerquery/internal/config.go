@@ -6,6 +6,7 @@ package app
 
 import (
 	"errors"
+	"net/url"
 	"time"
 
 	"go.opentelemetry.io/collector/config/configgrpc"
@@ -45,6 +46,10 @@ type OTLPProxyConfig struct {
 func (c *OTLPProxyConfig) Validate() error {
 	if c.Target == "" {
 		return errors.New("otlp_proxy.target is required")
+	}
+	u, err := url.Parse(c.Target)
+	if err != nil || !u.IsAbs() || u.Host == "" {
+		return errors.New("otlp_proxy.target must be an absolute URL including scheme and host, e.g. " + DefaultOTLPProxyTarget)
 	}
 	return nil
 }
